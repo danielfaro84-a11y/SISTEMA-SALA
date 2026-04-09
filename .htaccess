@@ -1,0 +1,10 @@
+Options -Indexes
+RewriteEngine On
+RewriteBase /sistema_salas_v3_avancado/
+
+# Arquivos e pastas físicas são servidos diretamente (assets, etc.)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Todo o resto passa pelo front controller
+RewriteRule ^(.*)$ index.php [QSA,L]
