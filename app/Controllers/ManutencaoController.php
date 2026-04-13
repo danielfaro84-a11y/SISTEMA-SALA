@@ -2,20 +2,21 @@
 require_once BASE_PATH . '/core/Controller.php';
 require_once BASE_PATH . '/app/Models/Chamado.php';
 
+/**
+ * Controlador do módulo de manutenção e aprovação operacional de reservas.
+ */
 class ManutencaoController extends Controller {
+    /**
+     * Exibe painel de chamados do setor de manutenção.
+     */
     public function painel(): void {
-        $this->requireRole(['admin', 'administrador', 'manutencao', 'manutenção']);
-        $model = new Chamado();
-
-        $chamados = $this->isAdmin() ? $model->listarAbertos() : $model->listarAbertosPorSetor('Manutenção');
-
-        $this->render('chamados/painel_setor', [
-            'titulo' => 'Painel de Manutenção',
-            'setor' => 'Manutenção',
-            'chamados' => $chamados,
-        ]);
+        // Rota legada: redireciona para o painel unificado dentro de Chamados.
+        $this->redirect('chamados/manutencao');
     }
 
+    /**
+     * Exibe lista de reservas pendentes com análise de disponibilidade.
+     */
     public function aprovacao(): void {
         $this->requireRole(['admin', 'administrador', 'manutencao', 'manutenção', 'recepcao', 'recepção']);
 

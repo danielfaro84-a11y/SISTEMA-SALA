@@ -2,8 +2,15 @@
 require_once BASE_PATH . '/core/Controller.php';
 require_once BASE_PATH . '/app/Models/Reserva.php';
 require_once BASE_PATH . '/app/Models/Sala.php';
+require_once BASE_PATH . '/app/Services/ReservaRules.php';
 
+/**
+ * Controlador do fluxo de solicitação de reservas por usuários finais.
+ */
 class ReservaController extends Controller {
+    /**
+     * Exibe formulário de solicitação com feedback de sessão.
+     */
     public function solicitarForm(): void {
         $this->requireAuth();
         $model = new Sala();
@@ -18,6 +25,9 @@ class ReservaController extends Controller {
         ]);
     }
 
+    /**
+     * Valida dados de solicitação e cria reserva pendente de aprovação.
+     */
     public function solicitar(): void {
         $this->requireAuth();
 
@@ -35,6 +45,7 @@ class ReservaController extends Controller {
         $inicio     = $inicioData && $inicioHora ? $inicioData . 'T' . $inicioHora : '';
         $fim        = $fimData    && $fimHora    ? $fimData    . 'T' . $fimHora    : '';
 
+        // Validação básica dos campos obrigatórios de período e sala.
         if (!$sala_id || !$inicio || !$fim) {
             $_SESSION['error'] = 'Sala, data de início e fim são obrigatórios.';
             $this->redirect('reservas/solicitar');
@@ -42,7 +53,7 @@ class ReservaController extends Controller {
 
         $dt_inicio = DateTime::createFromFormat('Y-m-d\TH:i', $inicio);
         $dt_fim    = DateTime::createFromFormat('Y-m-d\TH:i', $fim);
-        if (!$dt_inicio || !$dt_fim || $dt_inicio >= $dt_fim) {
+        if (!$dt_inicio || !$dt_fim || !ReservaRules::periodoValido($inicio, $fim)) {
             $_SESSION['error'] = 'Período inválido.';
             $this->redirect('reservas/solicitar');
         }
@@ -56,7 +67,7 @@ class ReservaController extends Controller {
             $this->redirect('reservas/solicitar');
         }
 
-        if ($sala['status'] !== 'Disponivel' || strtolower(trim($sala['ac_status'] ?? '')) === 'manutencao' || !empty(trim($sala['manutencao'] ?? ''))) {
+        if (!ReservaRules::salaDisponivelParaReserva($sala)) {
             $_SESSION['error'] = 'Sala indisponível para reserva.';
             $this->redirect('reservas/solicitar');
         }

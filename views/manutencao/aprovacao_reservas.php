@@ -86,8 +86,9 @@ function aprovarReserva(id) {
     if(confirm('Tem certeza que deseja aprovar esta reserva?')) {
         fetch('<?php echo BASE_URL; ?>api/aprovacao', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: 'acao=aprovar&id=' + id
+            body: 'acao=aprovar&id=' + id + '&_csrf=' + encodeURIComponent('<?php echo csrf_token(); ?>')
         })
         .then(r => r.json())
         .then(res => {
@@ -107,8 +108,9 @@ function rejeitarReserva(id) {
     if(motivo !== null) {
         fetch('<?php echo BASE_URL; ?>api/aprovacao', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: 'acao=rejeitar&id=' + id + '&motivo=' + encodeURIComponent(motivo || '')
+            body: 'acao=rejeitar&id=' + id + '&motivo=' + encodeURIComponent(motivo || '') + '&_csrf=' + encodeURIComponent('<?php echo csrf_token(); ?>')
         })
         .then(r => r.json())
         .then(res => {

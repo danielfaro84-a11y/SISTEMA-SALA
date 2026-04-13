@@ -31,6 +31,8 @@ composer.phar
 # Runtime uploads/temp
 uploads/
 tmp/
+logs/
+backups/
 
 # XAMPP / local runtime artifacts
 *.pid

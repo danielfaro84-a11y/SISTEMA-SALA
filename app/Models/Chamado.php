@@ -1,7 +1,13 @@
 <?php
 require_once BASE_PATH . '/core/Model.php';
 
+/**
+ * Modelo do domínio de chamados com regras de setor e histórico.
+ */
 class Chamado extends Model {
+    /**
+     * Mapa oficial de categorias agrupadas por setor responsável.
+     */
     public static function categoriasPorSetor(): array {
         return [
             'NTI' => [
@@ -28,6 +34,9 @@ class Chamado extends Model {
         ];
     }
 
+    /**
+     * Resolve o setor responsável a partir da categoria selecionada.
+     */
     public static function setorPorCategoria(string $categoria): string {
         $categoriaNorm = strtolower(trim($categoria));
         foreach (self::categoriasPorSetor() as $setor => $categorias) {
@@ -41,6 +50,9 @@ class Chamado extends Model {
         return 'Manutenção';
     }
 
+    /**
+     * Lista todos os chamados com dados de relacionamento.
+     */
     public function listarTodos(): array {
         $res = $this->db->query("
             SELECT c.*, e.nome equipamento, u.nome usuario, s.nome_sala
@@ -55,6 +67,9 @@ class Chamado extends Model {
         return $rows;
     }
 
+    /**
+     * Lista chamados criados por um usuário específico.
+     */
     public function listarPorUsuario(int $usuarioId): array {
         $stmt = $this->db->prepare(" 
             SELECT c.*, e.nome equipamento, u.nome usuario, s.nome_sala
@@ -76,6 +91,9 @@ class Chamado extends Model {
         return $rows;
     }
 
+    /**
+     * Lista chamados por setor responsável.
+     */
     public function listarPorSetor(string $setor): array {
         $stmt = $this->db->prepare(" 
             SELECT c.*, e.nome equipamento, u.nome usuario, s.nome_sala
@@ -97,6 +115,9 @@ class Chamado extends Model {
         return $rows;
     }
 
+    /**
+     * Lista chamados não resolvidos.
+     */
     public function listarAbertos(): array {
         $res = $this->db->query("
             SELECT c.*, e.nome equipamento, u.nome usuario, s.nome_sala
@@ -112,6 +133,9 @@ class Chamado extends Model {
         return $rows;
     }
 
+    /**
+     * Lista chamados abertos filtrando por setor.
+     */
     public function listarAbertosPorSetor(string $setor): array {
         $stmt = $this->db->prepare(" 
             SELECT c.*, e.nome equipamento, u.nome usuario, s.nome_sala
@@ -133,6 +157,9 @@ class Chamado extends Model {
         return $rows;
     }
 
+    /**
+     * Busca um chamado pelo ID com joins necessários para exibição.
+     */
     public function encontrarPorId(int $id): ?array {
         $stmt = $this->db->prepare(" 
             SELECT c.*, e.nome equipamento, u.nome usuario, s.nome_sala
@@ -166,6 +193,9 @@ class Chamado extends Model {
         return null;
     }
 
+    /**
+     * Cria chamado e registra evento inicial no histórico.
+     */
     public function criar(?int $equipamento_id, int $sala_id, int $usuario_id, string $categoria, string $setorResponsavel, string $descricao, string $autorNome = 'Usuário'): bool {
         $stmt = $this->db->prepare("INSERT INTO chamados (equipamento_id, sala_id, usuario_id, categoria, setor_responsavel, descricao, status, data_abertura) VALUES (NULLIF(?, 0), ?, ?, ?, ?, ?, 'Pendente', NOW())");
         $stmt->bind_param('iiisss', $equipamento_id, $sala_id, $usuario_id, $categoria, $setorResponsavel, $descricao);
@@ -186,6 +216,9 @@ class Chamado extends Model {
         return true;
     }
 
+    /**
+     * Atualiza status e opcionalmente inclui comentário auditável.
+     */
     public function atualizar(int $id, string $status, string $comentario, string $autor = 'Admin', ?int $usuarioId = null): bool {
         $antes = $this->encontrarPorId($id);
         $statusAnterior = $antes['status'] ?? 'Não definido';
@@ -213,6 +246,9 @@ class Chamado extends Model {
         return $ok;
     }
 
+    /**
+     * Retorna trilha histórica de alterações de um chamado.
+     */
     public function listarHistorico(int $chamadoId): array {
         $stmt = $this->db->prepare(" 
             SELECT h.*, u.nome as usuario_nome
@@ -234,6 +270,9 @@ class Chamado extends Model {
         return $rows;
     }
 
+    /**
+     * Persiste um registro de auditoria no histórico do chamado.
+     */
     public function registrarHistorico(int $chamadoId, ?int $usuarioId, string $autorNome, string $acao, string $detalhes = ''): bool {
         $stmt = $this->db->prepare(" 
             INSERT INTO chamados_historico (chamado_id, usuario_id, autor_nome, acao, detalhes)
@@ -243,6 +282,9 @@ class Chamado extends Model {
         return $stmt->execute();
     }
 
+    /**
+     * Conta chamados com status Aberto para dashboard.
+     */
     public function totalAbertos(): int {
         return (int) $this->db->query("SELECT COUNT(*) t FROM chamados WHERE status='Aberto'")->fetch_assoc()['t'];
     }

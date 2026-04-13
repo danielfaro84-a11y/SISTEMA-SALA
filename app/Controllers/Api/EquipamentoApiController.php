@@ -1,8 +1,16 @@
 <?php
 require_once BASE_PATH . '/core/Controller.php';
+require_once BASE_PATH . '/core/InputValidator.php';
+require_once BASE_PATH . '/core/AuditLogger.php';
 require_once BASE_PATH . '/app/Models/Equipamento.php';
 
+/**
+ * API do módulo de equipamentos (consulta e CRUD administrativo).
+ */
 class EquipamentoApiController extends Controller {
+    /**
+     * Processa operações do endpoint /api/equipamentos.
+     */
     public function handle(): void {
         header('Content-Type: application/json; charset=utf-8');
 
@@ -38,8 +46,9 @@ class EquipamentoApiController extends Controller {
             $btusInput = trim($_POST['btus'] ?? '');
             $btus = $btusInput === '' ? null : intval($btusInput);
 
-            if (!$nome || !$tipo) {
-                $this->json(['status' => 'erro', 'msg' => 'Nome e tipo são obrigatórios']);
+            $requiredError = InputValidator::required($_POST, ['nome', 'tipo']);
+            if ($requiredError) {
+                $this->json(['status' => 'erro', 'msg' => $requiredError]);
             }
 
             if ($polegadas !== null && $polegadas <= 0) {
@@ -51,6 +60,7 @@ class EquipamentoApiController extends Controller {
             }
 
             if ($model->criar($nome, $tipo, $sala_id, $status, $marca, $modelo, $numero_serie, $numero_patrimonio, $polegadas, $voltagem, $btus)) {
+                AuditLogger::log('equipamento.criar', ['nome' => $nome, 'tipo' => $tipo, 'status' => $status]);
                 $this->json(['status' => 'ok', 'msg' => 'Equipamento criado']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao criar equipamento']);
@@ -72,8 +82,12 @@ class EquipamentoApiController extends Controller {
             $btusInput = trim($_POST['btus'] ?? '');
             $btus = $btusInput === '' ? null : intval($btusInput);
 
-            if (!$id || !$nome || !$tipo) {
-                $this->json(['status' => 'erro', 'msg' => 'ID, nome e tipo são obrigatórios']);
+            if (!$id) {
+                $this->json(['status' => 'erro', 'msg' => 'ID obrigatório']);
+            }
+            $requiredError = InputValidator::required($_POST, ['nome', 'tipo']);
+            if ($requiredError) {
+                $this->json(['status' => 'erro', 'msg' => $requiredError]);
             }
 
             if ($polegadas !== null && $polegadas <= 0) {
@@ -85,6 +99,7 @@ class EquipamentoApiController extends Controller {
             }
 
             if ($model->atualizar($id, $nome, $tipo, $sala_id, $status, $marca, $modelo, $numero_serie, $numero_patrimonio, $polegadas, $voltagem, $btus)) {
+                AuditLogger::log('equipamento.editar', ['id' => $id, 'nome' => $nome, 'tipo' => $tipo, 'status' => $status]);
                 $this->json(['status' => 'ok', 'msg' => 'Equipamento atualizado']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao atualizar equipamento']);
@@ -96,6 +111,7 @@ class EquipamentoApiController extends Controller {
                 $this->json(['status' => 'erro', 'msg' => 'ID obrigatório']);
             }
             if ($model->deletar($id)) {
+                AuditLogger::log('equipamento.deletar', ['id' => $id]);
                 $this->json(['status' => 'ok', 'msg' => 'Equipamento removido']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao remover equipamento']);

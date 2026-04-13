@@ -48,12 +48,30 @@
             <?php endif; ?>
           </ul>
         </li>
-        <li class="nav-item"><a class="nav-link<?php echo $active('/equipamentos'); ?>" href="<?php echo BASE_URL; ?>equipamentos">Equipamentos</a></li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle<?php echo (strpos($uri,'/equipamentos')!==false)?' active':''; ?>" href="#" role="button" data-bs-toggle="dropdown">Equipamentos</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>equipamentos">Listar Equipamentos</a></li>
+            <?php if($isAdmin || $isNti): ?>
+            <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>equipamentos/inventario">Bate Inventário</a></li>
+            <?php endif; ?>
+            <?php if($isAdmin): ?>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>equipamentos/cadastro">Novo Equipamento</a></li>
+            <?php endif; ?>
+          </ul>
+        </li>
         <li class="nav-item dropdown">
           <a class="nav-link dropdown-toggle<?php echo (strpos($uri,'/chamados')!==false)?' active':''; ?>" href="#" role="button" data-bs-toggle="dropdown">Chamados</a>
           <ul class="dropdown-menu">
-            <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>chamados">Lista Geral</a></li>
+            <?php if($isAdmin): ?>
+              <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>chamados">Lista Geral</a></li>
+              <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>chamados/categorias">Categorias</a></li>
+            <?php endif; ?>
             <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>chamados/abrir">Abrir Chamado</a></li>
+            <?php if($canAccessManutencao): ?>
+              <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>chamados/manutencao">Painel Manutenção</a></li>
+            <?php endif; ?>
             <?php if($isAdmin || $isNti): ?>
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item" href="<?php echo BASE_URL; ?>chamados/nti">Painel NTI</a></li>
@@ -63,11 +81,11 @@
             <?php endif; ?>
           </ul>
         </li>
-        <?php if($canAccessManutencao): ?>
-          <li class="nav-item"><a class="nav-link<?php echo $active('/manutencao'); ?>"   href="<?php echo BASE_URL; ?>manutencao">Manutenção</a></li>
-        <?php endif; ?>
         <?php if($canAccessAprovacao): ?>
           <li class="nav-item"><a class="nav-link<?php echo $active('/aprovacao'); ?>"    href="<?php echo BASE_URL; ?>manutencao/aprovacao">Aprovação</a></li>
+        <?php endif; ?>
+        <?php if($isAdmin): ?>
+          <li class="nav-item"><a class="nav-link<?php echo $active('/auditoria'); ?>"    href="<?php echo BASE_URL; ?>auditoria">Auditoria</a></li>
         <?php endif; ?>
         <li class="nav-item"><a class="nav-link<?php echo $active('/tv'); ?>"           href="<?php echo BASE_URL; ?>tv">TV</a></li>
       </ul>
@@ -75,7 +93,11 @@
         <a class="btn btn-success btn-sm" href="<?php echo BASE_URL; ?>reservas/solicitar">+ Solicitar Reserva</a>
         <span class="text-white small ms-2">Olá, <strong><?php echo htmlspecialchars($_SESSION['usuario'] ?? ''); ?></strong></span>
         <?php if (isset($_SESSION['usuario'])): ?>
-          <a class="btn btn-outline-light btn-sm" href="<?php echo BASE_URL; ?>logout">Sair</a>
+          <!-- Logout agora usa POST + CSRF para evitar logoff forçado por links externos. -->
+          <form method="POST" action="<?php echo BASE_URL; ?>logout" class="m-0">
+            <?php csrf_input(); ?>
+            <button type="submit" class="btn btn-outline-light btn-sm">Sair</button>
+          </form>
         <?php endif; ?>
       </div>
     </div>

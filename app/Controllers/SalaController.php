@@ -3,18 +3,30 @@ require_once BASE_PATH . '/core/Controller.php';
 require_once BASE_PATH . '/app/Models/Sala.php';
 require_once BASE_PATH . '/app/Models/Equipamento.php';
 
+/**
+ * Controlador de páginas do módulo de salas.
+ */
 class SalaController extends Controller {
+    /**
+     * Lista salas cadastradas para usuários autenticados.
+     */
     public function listar(): void {
         $this->requireAuth();
         $model = new Sala();
         $this->render('salas/listar', ['salas_list' => $model->listarTodas()]);
     }
 
+    /**
+     * Exibe formulário de cadastro de sala (admin).
+     */
     public function cadastroForm(): void {
         $this->requireAdmin();
         $this->render('salas/cadastro');
     }
 
+    /**
+     * Exibe detalhes de uma sala e seus equipamentos vinculados.
+     */
     public function detalhes(): void {
         $this->requireAuth();
 
@@ -37,6 +49,9 @@ class SalaController extends Controller {
         ]);
     }
 
+    /**
+     * Exibe calendário operacional de reservas por sala.
+     */
     public function calendario(): void {
         $this->requireAuth();
         $model = new Sala();

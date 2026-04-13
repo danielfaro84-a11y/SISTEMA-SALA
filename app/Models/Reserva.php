@@ -1,7 +1,13 @@
 <?php
 require_once BASE_PATH . '/core/Model.php';
 
+/**
+ * Modelo de reservas com regras de conflito, status e consultas de calendário.
+ */
 class Reserva extends Model {
+    /**
+     * Lista reservas pendentes com dados de sala e solicitante.
+     */
     public function listarPendentes(): array {
         $res = $this->db->query("
             SELECT r.*, s.nome_sala, s.status as sala_status, s.ac_status, s.manutencao, u.nome as usuario_nome
@@ -16,6 +22,9 @@ class Reserva extends Model {
         return $rows;
     }
 
+    /**
+     * Busca reserva por ID.
+     */
     public function encontrarPorId(int $id): ?array {
         $stmt = $this->db->prepare("SELECT * FROM reservas WHERE id = ?");
         $stmt->bind_param('i', $id);
@@ -35,36 +44,54 @@ class Reserva extends Model {
         return null;
     }
 
+    /**
+     * Cria uma nova reserva em status Pendente.
+     */
     public function criar(int $sala_id, int $usuario_id, string $inicio, string $fim): bool {
         $stmt = $this->db->prepare("INSERT INTO reservas (sala_id, usuario_id, data_inicio, data_fim, status) VALUES (?, ?, ?, ?, 'Pendente')");
         $stmt->bind_param('iiss', $sala_id, $usuario_id, $inicio, $fim);
         return $stmt->execute();
     }
 
+    /**
+     * Atualiza intervalo de tempo de uma reserva.
+     */
     public function atualizar(int $id, string $inicio, string $fim): bool {
         $stmt = $this->db->prepare("UPDATE reservas SET data_inicio=?, data_fim=? WHERE id=?");
         $stmt->bind_param('ssi', $inicio, $fim, $id);
         return $stmt->execute();
     }
 
+    /**
+     * Cancela reserva (soft-cancel via status).
+     */
     public function cancelar(int $id): bool {
         $stmt = $this->db->prepare("UPDATE reservas SET status='Cancelado' WHERE id=?");
         $stmt->bind_param('i', $id);
         return $stmt->execute();
     }
 
+    /**
+     * Aprova reserva pendente para status Aberto.
+     */
     public function aprovar(int $id): bool {
         $stmt = $this->db->prepare("UPDATE reservas SET status='Aberto' WHERE id=?");
         $stmt->bind_param('i', $id);
         return $stmt->execute();
     }
 
+    /**
+     * Rejeita reserva pendente.
+     */
     public function rejeitar(int $id): bool {
         $stmt = $this->db->prepare("UPDATE reservas SET status='Cancelado' WHERE id=?");
         $stmt->bind_param('i', $id);
         return $stmt->execute();
     }
 
+    /**
+     * Verifica conflito de horários em reservas ativas.
+     */
     public function temConflito(int $sala_id, string $inicio, string $fim, int $exceto_id = 0): bool {
         $stmt = $this->db->prepare("SELECT COUNT(*) t FROM reservas WHERE sala_id=? AND status!='Cancelado' AND data_inicio < ? AND data_fim > ? AND id != ?");
         $stmt->bind_param('issi', $sala_id, $fim, $inicio, $exceto_id);
@@ -90,6 +117,9 @@ class Reserva extends Model {
         return false;
     }
 
+    /**
+     * Verifica conflito apenas entre reservas pendentes.
+     */
     public function temConflitoPendente(int $sala_id, string $inicio, string $fim, int $exceto_id): bool {
         $stmt = $this->db->prepare("
             SELECT COUNT(*) as conflitos FROM reservas
@@ -119,6 +149,9 @@ class Reserva extends Model {
         return false;
     }
 
+    /**
+     * Lista reservas no período, respeitando escopo de permissão.
+     */
     public function listarPorPeriodo(string $inicio, string $fim, int $usuario_id, bool $isAdmin): array {
         if (!$isAdmin) {
             $sql = "SELECT r.id, r.sala_id, s.nome_sala, r.data_inicio, r.data_fim, r.status, r.usuario_id, u.nome as usuario
@@ -166,6 +199,9 @@ class Reserva extends Model {
         return $rows;
     }
 
+    /**
+     * Lista metadados de disponibilidade de salas no período.
+     */
     public function listarDisponibilidadeSalas(string $inicio, string $fim): array {
         $res = $this->db->query("SELECT id, nome_sala, status, ac_status, manutencao FROM salas WHERE status='Disponivel' ORDER BY nome_sala");
         $rows = [];
@@ -173,6 +209,9 @@ class Reserva extends Model {
         return $rows;
     }
 
+    /**
+     * Conta reservas por status.
+     */
     public function contarPorStatus(string $status): int {
         $stmt = $this->db->prepare("SELECT COUNT(*) t FROM reservas WHERE status=?");
         $stmt->bind_param('s', $status);
@@ -194,10 +233,16 @@ class Reserva extends Model {
         return 0;
     }
 
+    /**
+     * Conta total de reservas.
+     */
     public function total(): int {
         return (int) $this->db->query("SELECT COUNT(*) t FROM reservas")->fetch_assoc()['t'];
     }
 
+    /**
+     * Retorna ranking de salas mais reservadas.
+     */
     public function topSalas(int $limit = 5): array {
         $res = $this->db->query("SELECT s.nome_sala, COUNT(r.id) total FROM reservas r JOIN salas s ON s.id=r.sala_id GROUP BY s.id ORDER BY total DESC LIMIT $limit");
         $rows = [];
@@ -205,6 +250,9 @@ class Reserva extends Model {
         return $rows;
     }
 
+    /**
+     * Lista lembretes de término de uso para notificações ao usuário.
+     */
     public function listarLembretesFimUso(int $usuarioId, int $minutosAntes = 10, int $minutosDepois = 30): array {
         $usuarioId = (int) $usuarioId;
         $minutosAntes = max(1, $minutosAntes);

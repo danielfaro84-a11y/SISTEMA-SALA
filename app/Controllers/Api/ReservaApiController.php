@@ -1,10 +1,18 @@
 <?php
 require_once BASE_PATH . '/core/Controller.php';
+require_once BASE_PATH . '/core/AuditLogger.php';
+require_once BASE_PATH . '/core/InputValidator.php';
 require_once BASE_PATH . '/app/Models/Reserva.php';
 require_once BASE_PATH . '/app/Models/Sala.php';
 require_once BASE_PATH . '/config/cache.php';
 
+/**
+ * API do calendário/reservas com operações de leitura e manutenção.
+ */
 class ReservaApiController extends Controller {
+    /**
+     * Processa listagem de eventos e ações de criar/editar/remover reserva.
+     */
     public function handle(): void {
         header('Content-Type: application/json; charset=utf-8');
 
@@ -25,6 +33,7 @@ class ReservaApiController extends Controller {
                 $end = $max_end;
             }
 
+            // Cache de janela temporal para reduzir carga em navegação de calendário.
             $cache_key   = "reservas_{$start}_{$end}";
             $cached_data = CalendarCache::get($cache_key);
             if ($cached_data !== false) {
@@ -105,7 +114,8 @@ class ReservaApiController extends Controller {
         $fim     = trim($_POST['fim']    ?? '');
 
         if ($acao === 'criar') {
-            if (!$sala_id || !$inicio || !$fim) {
+            $requiredError = InputValidator::required($_POST, ['sala_id', 'inicio', 'fim']);
+            if ($requiredError) {
                 $this->json(['status' => 'erro', 'msg' => 'Campos obrigatórios']);
             }
 
@@ -123,6 +133,7 @@ class ReservaApiController extends Controller {
 
             if ($model->criar($sala_id, $usuario_id, $inicio, $fim)) {
                 CalendarCache::clear();
+                AuditLogger::log('reserva.criar', ['usuario_id' => $usuario_id, 'sala_id' => $sala_id, 'inicio' => $inicio, 'fim' => $fim]);
                 $this->json(['status' => 'ok', 'msg' => 'Reserva criada com sucesso']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao criar reserva']);
@@ -130,7 +141,8 @@ class ReservaApiController extends Controller {
 
         if ($acao === 'editar') {
             $reserva_id = intval($_POST['id'] ?? 0);
-            if (!$reserva_id || !$inicio || !$fim) {
+            $requiredError = InputValidator::required($_POST, ['id', 'inicio', 'fim']);
+            if (!$reserva_id || $requiredError) {
                 $this->json(['status' => 'erro', 'msg' => 'Campos obrigatórios']);
             }
 
@@ -147,6 +159,7 @@ class ReservaApiController extends Controller {
 
             if ($model->atualizar($reserva_id, $inicio, $fim)) {
                 CalendarCache::clear();
+                AuditLogger::log('reserva.editar', ['reserva_id' => $reserva_id, 'usuario_id' => $usuario_id, 'inicio' => $inicio, 'fim' => $fim]);
                 $this->json(['status' => 'ok', 'msg' => 'Reserva atualizada']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao atualizar']);
@@ -168,6 +181,7 @@ class ReservaApiController extends Controller {
 
             if ($model->cancelar($reserva_id)) {
                 CalendarCache::clear();
+                AuditLogger::log('reserva.cancelar', ['reserva_id' => $reserva_id, 'usuario_id' => $usuario_id]);
                 $this->json(['status' => 'ok', 'msg' => 'Reserva removida']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao remover reserva']);

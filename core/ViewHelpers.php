@@ -89,3 +89,31 @@ if (!function_exists('format_time_br')) {
         return date('H:i', $ts);
     }
 }
+
+if (!function_exists('csrf_token')) {
+    /**
+     * Retorna (e cria, se necessário) o token CSRF da sessão atual.
+     */
+    function csrf_token(): string
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+
+        return (string) $_SESSION['csrf_token'];
+    }
+}
+
+if (!function_exists('csrf_input')) {
+    /**
+     * Imprime um input hidden com token CSRF para formulários HTML.
+     */
+    function csrf_input(): void
+    {
+        echo '<input type="hidden" name="_csrf" value="' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '">';
+    }
+}

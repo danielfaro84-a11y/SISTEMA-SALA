@@ -3,7 +3,26 @@
   <a class="btn btn-outline-secondary" href="<?php echo BASE_URL; ?>chamados">Voltar</a>
 </div>
 
+<?php
+  $nivelUsuarioTela = strtolower(trim($_SESSION['nivel'] ?? 'usuario'));
+  $setorDoPerfilTela = null;
+  if ($nivelUsuarioTela === 'nti') {
+    $setorDoPerfilTela = 'NTI';
+  } elseif (in_array($nivelUsuarioTela, ['apoio', 'recepcao', 'recepção'], true)) {
+    $setorDoPerfilTela = 'Apoio';
+  } elseif (in_array($nivelUsuarioTela, ['manutencao', 'manutenção'], true)) {
+    $setorDoPerfilTela = 'Manutenção';
+  }
+?>
+
+<?php if ($setorDoPerfilTela !== null): ?>
+  <div class="alert alert-warning" role="alert">
+    Regra do sistema: seu perfil está vinculado ao setor <strong><?php echo htmlspecialchars($setorDoPerfilTela); ?></strong> e não pode abrir chamado para esse mesmo setor.
+  </div>
+<?php endif; ?>
+
 <form id="formChamado" method="post" action="<?php echo BASE_URL; ?>api/chamados">
+  <?php csrf_input(); ?>
   <input type="hidden" name="acao" value="criar">
   <div class="row g-3">
     <div class="col-md-6">
@@ -53,6 +72,25 @@
   var categoriaSelect = document.getElementById('categoriaChamado');
   var setorPreview = document.getElementById('setorResponsavelPreview');
   var form = document.getElementById('formChamado');
+  var nivelUsuario = '<?php echo strtolower(trim($_SESSION['nivel'] ?? 'usuario')); ?>';
+
+  function setorDoPerfil(nivel){
+    if(nivel === 'nti') return 'NTI';
+    if(nivel === 'apoio' || nivel === 'recepcao' || nivel === 'recepção') return 'Apoio';
+    if(nivel === 'manutencao' || nivel === 'manutenção') return 'Manutenção';
+    return '';
+  }
+
+  var setorUsuario = setorDoPerfil(nivelUsuario);
+
+  if(setorUsuario){
+    Array.prototype.forEach.call(categoriaSelect.options, function(opt){
+      var setorOpt = (opt.getAttribute('data-setor') || '').toLowerCase();
+      if(setorOpt && setorOpt === setorUsuario.toLowerCase()){
+        opt.disabled = true;
+      }
+    });
+  }
 
   categoriaSelect.addEventListener('change', function(){
     var selected = categoriaSelect.options[categoriaSelect.selectedIndex];
@@ -62,6 +100,14 @@
 
   form.addEventListener('submit', function(e){
     e.preventDefault();
+
+    var selected = categoriaSelect.options[categoriaSelect.selectedIndex];
+    var setorSelecionado = selected ? (selected.getAttribute('data-setor') || '') : '';
+    if(setorUsuario && setorSelecionado && setorSelecionado.toLowerCase() === setorUsuario.toLowerCase()){
+      Swal.fire('Atenção', 'Você não pode abrir chamado para o seu próprio setor.', 'warning');
+      return;
+    }
+
     fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin' })
       .then(function(r){ return r.json(); })
       .then(function(data){

@@ -5,7 +5,13 @@ require_once BASE_PATH . '/app/Models/Equipamento.php';
 require_once BASE_PATH . '/app/Models/Chamado.php';
 require_once BASE_PATH . '/app/Models/Reserva.php';
 
+/**
+ * Monta os indicadores exibidos na dashboard principal.
+ */
 class DashboardController extends Controller {
+    /**
+     * Carrega métricas consolidadas para o painel inicial.
+     */
     public function index(): void {
         $this->requireAuth();
 
@@ -14,6 +20,7 @@ class DashboardController extends Controller {
         $chamadoModel = new Chamado();
         $reservaModel = new Reserva();
 
+        // Métricas usadas por cards e gráficos da tela inicial.
         $data = [
             'totalSalas'      => $salaModel->total(),
             'totalEquip'      => $equipModel->total(),

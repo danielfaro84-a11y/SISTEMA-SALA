@@ -2,6 +2,10 @@ Options -Indexes
 RewriteEngine On
 RewriteBase /sistema_salas_v3_avancado/
 
+# Bloqueia acesso HTTP direto a código interno/legado.
+# As páginas continuam funcionando normalmente via index.php (front controller).
+RewriteRule ^(app|core|config|database|middleware|views)/ - [F,L]
+
 # Arquivos e pastas físicas são servidos diretamente (assets, etc.)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d

@@ -12,6 +12,8 @@
 <script>
 window.APP_CONFIG = {
   baseUrl: <?php echo json_encode(BASE_URL, JSON_UNESCAPED_UNICODE); ?>,
+  // Token usado por formulários/fetch para validação CSRF no backend.
+  csrfToken: <?php echo json_encode(csrf_token(), JSON_UNESCAPED_UNICODE); ?>,
   roomEndNotificationsEnabled: <?php echo isset($_SESSION['id']) ? 'true' : 'false'; ?>,
   currentUserId: <?php echo json_encode((int) ($_SESSION['id'] ?? 0)); ?>
 };

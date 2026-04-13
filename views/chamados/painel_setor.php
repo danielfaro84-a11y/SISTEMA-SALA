@@ -49,6 +49,7 @@
         <td class="text-muted" style="max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><?php echo htmlspecialchars($c['descricao'] ?? ''); ?></td>
         <td style="min-width:220px;">
           <div class="d-flex gap-2 js-no-modal">
+            <button class="btn btn-sm btn-outline-secondary js-ver-descricao" data-id="<?php echo (int) $c['id']; ?>">Ver descrição</button>
             <select class="form-select form-select-sm js-status" data-id="<?php echo (int) $c['id']; ?>">
               <option value="Pendente" <?php echo (($st === 'Pendente') ? 'selected' : ''); ?>>Pendente</option>
               <option value="Em Andamento" <?php echo (($st === 'Em Andamento' || $st === 'Em andamento') ? 'selected' : ''); ?>>Em Andamento</option>
@@ -67,26 +68,33 @@
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Detalhes do Chamado</h5>
+        <h5 class="modal-title">Detalhes do Chamado #<span id="smIdHeader">-</span></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
       </div>
       <div class="modal-body">
-        <div class="row g-3">
-          <div class="col-md-4"><strong>ID</strong><div id="smId">-</div></div>
-          <div class="col-md-4"><strong>Categoria</strong><div id="smCategoria">-</div></div>
-          <div class="col-md-4"><strong>Setor Responsável</strong><div id="smSetor">-</div></div>
-          <div class="col-md-6"><strong>Sala Solicitada</strong><div id="smSala">-</div></div>
-          <div class="col-md-6"><strong>Equipamento</strong><div id="smEquipamento">-</div></div>
-          <div class="col-md-4"><strong>Solicitante</strong><div id="smUsuario">-</div></div>
-          <div class="col-md-4"><strong>Status</strong><div id="smStatus">-</div></div>
-          <div class="col-md-4"><strong>Data/Hora</strong><div id="smDataHora">-</div></div>
-          <div class="col-12"><strong>Descrição</strong><div id="smDescricao" class="text-muted" style="white-space:pre-wrap;"></div></div>
-          <div class="col-12">
-            <button type="button" class="btn btn-outline-primary btn-sm" id="btnHistoricoSetorChamado">Ver histórico completo</button>
-            <div id="historicoSetorChamadoWrapper" class="mt-3" style="display:none;">
-              <h6 class="mb-2">Timeline de Atualizações</h6>
-              <div id="historicoSetorChamadoConteudo"></div>
-            </div>
+        <div class="row g-3 mb-4 pb-3 border-bottom">
+          <div class="col-md-3"><div class="small text-muted">ID</div><strong id="smId">-</strong></div>
+          <div class="col-md-3"><div class="small text-muted">Categoria</div><strong id="smCategoria">-</strong></div>
+          <div class="col-md-3"><div class="small text-muted">Setor</div><strong id="smSetor">-</strong></div>
+          <div class="col-md-3"><div class="small text-muted">Status</div><div id="smStatus" class="mt-1">-</div></div>
+          <div class="col-md-6"><div class="small text-muted">Sala</div><strong id="smSala">-</strong></div>
+          <div class="col-md-6"><div class="small text-muted">Equipamento</div><strong id="smEquipamento">-</strong></div>
+          <div class="col-md-6"><div class="small text-muted">Solicitante</div><strong id="smUsuario">-</strong></div>
+          <div class="col-md-6"><div class="small text-muted">Data/Hora</div><strong id="smDataHora">-</strong></div>
+        </div>
+
+        <div class="mb-4">
+          <h6 class="mb-2">Descrição do Problema</h6>
+          <div id="smDescricao" class="alert alert-info" style="white-space:pre-wrap;word-break:break-word;min-height:80px;"></div>
+        </div>
+
+        <div class="mt-4 pt-3 border-top">
+          <button type="button" class="btn btn-sm btn-outline-primary" id="btnHistoricoSetorChamado">
+            <i class="bi bi-clock-history"></i> Ver histórico e atualizações
+          </button>
+          <div id="historicoSetorChamadoWrapper" class="mt-3" style="display:none;">
+            <h6 class="mb-3">Timeline de Atualizações</h6>
+            <div id="historicoSetorChamadoConteudo"></div>
           </div>
         </div>
       </div>
@@ -96,9 +104,8 @@
 
 <script>
 (function(){
-  var modalEl = document.getElementById('chamadoSetorDetalheModal');
-  var modal = (modalEl && window.bootstrap) ? new bootstrap.Modal(modalEl) : null;
   var chamadoAtualId = 0;
+  var modal = null;
 
   function escapeHtml(value){
     return String(value || '')
@@ -109,9 +116,66 @@
       .replace(/'/g, '&#039;');
   }
 
+  function getOrCreateModal(){
+    if(!modal){
+      var modalEl = document.getElementById('chamadoSetorDetalheModal');
+      if(modalEl && window.bootstrap && window.bootstrap.Modal){
+        modal = new window.bootstrap.Modal(modalEl);
+      }
+    }
+    return modal;
+  }
+
+  function openModalFallback(){
+    var modalEl = document.getElementById('chamadoSetorDetalheModal');
+    if(!modalEl){ return; }
+
+    modalEl.style.display = 'block';
+    modalEl.classList.add('show');
+    modalEl.removeAttribute('aria-hidden');
+    modalEl.setAttribute('aria-modal', 'true');
+    document.body.classList.add('modal-open');
+
+    if(!document.getElementById('chamadoSetorBackdrop')){
+      var backdrop = document.createElement('div');
+      backdrop.id = 'chamadoSetorBackdrop';
+      backdrop.className = 'modal-backdrop fade show';
+      backdrop.addEventListener('click', closeModalFallback);
+      document.body.appendChild(backdrop);
+    }
+  }
+
+  function closeModalFallback(){
+    var modalEl = document.getElementById('chamadoSetorDetalheModal');
+    if(modalEl){
+      modalEl.style.display = 'none';
+      modalEl.classList.remove('show');
+      modalEl.setAttribute('aria-hidden', 'true');
+      modalEl.removeAttribute('aria-modal');
+    }
+
+    document.body.classList.remove('modal-open');
+    var backdrop = document.getElementById('chamadoSetorBackdrop');
+    if(backdrop){
+      backdrop.remove();
+    }
+  }
+
   function fill(id, value){
     var el = document.getElementById(id);
     if(el){ el.textContent = value || '-'; }
+  }
+
+  function fillStatus(value){
+    var statusEl = document.getElementById('smStatus');
+    if(!statusEl) return;
+    
+    var badgeClass = 'secondary';
+    if(value === 'Aberto') badgeClass = 'danger';
+    else if(value === 'Em Andamento' || value === 'Em andamento') badgeClass = 'warning';
+    else if(value === 'Resolvido') badgeClass = 'success';
+    
+    statusEl.innerHTML = '<span class="badge bg-' + badgeClass + '">' + escapeHtml(value) + '</span>';
   }
 
   function renderHistorico(items){
@@ -143,25 +207,64 @@
     target.innerHTML = html;
   }
 
-  document.querySelectorAll('.js-chamado-row').forEach(function(row){
-    row.addEventListener('click', function(e){
-      if(e.target.closest('.js-no-modal')){
-        return;
+  function abrirDetalhesDoRow(row){
+    chamadoAtualId = parseInt(row.dataset.id || '0', 10);
+    fill('smIdHeader', row.dataset.id);
+    fill('smId', row.dataset.id);
+    fill('smCategoria', row.dataset.categoria);
+    fill('smSetor', row.dataset.setor);
+    fill('smSala', row.dataset.sala);
+    fill('smEquipamento', row.dataset.equipamento);
+    fill('smUsuario', row.dataset.usuario);
+    fillStatus(row.dataset.status);
+    fill('smDataHora', (row.dataset.data || '-') + ' ' + (row.dataset.hora || ''));
+    fill('smDescricao', row.dataset.descricao);
+
+    var wrap = document.getElementById('historicoSetorChamadoWrapper');
+    if(wrap){ wrap.style.display = 'none'; }
+    renderHistorico([]);
+
+    var m = getOrCreateModal();
+    if(m){
+      m.show();
+    } else {
+      openModalFallback();
+    }
+  }
+
+  // Delegação de eventos para continuar funcionando após re-render do DataTables.
+  document.addEventListener('click', function(e){
+    var row = e.target.closest('.js-chamado-row');
+    if(!row){
+      return;
+    }
+
+    if(e.target.closest('.js-no-modal')){
+      return;
+    }
+
+    abrirDetalhesDoRow(row);
+  });
+
+  document.addEventListener('click', function(e){
+    var btnVer = e.target.closest('.js-ver-descricao');
+    if(!btnVer){
+      return;
+    }
+
+    var row = btnVer.closest('.js-chamado-row');
+    if(!row){
+      return;
+    }
+
+    abrirDetalhesDoRow(row);
+  });
+
+  document.querySelectorAll('#chamadoSetorDetalheModal .btn-close').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      if(!window.bootstrap || !window.bootstrap.Modal){
+        closeModalFallback();
       }
-      chamadoAtualId = parseInt(row.dataset.id || '0', 10);
-      fill('smId', row.dataset.id);
-      fill('smCategoria', row.dataset.categoria);
-      fill('smSetor', row.dataset.setor);
-      fill('smSala', row.dataset.sala);
-      fill('smEquipamento', row.dataset.equipamento);
-      fill('smUsuario', row.dataset.usuario);
-      fill('smStatus', row.dataset.status);
-      fill('smDataHora', (row.dataset.data || '-') + ' ' + (row.dataset.hora || ''));
-      fill('smDescricao', row.dataset.descricao);
-      var wrap = document.getElementById('historicoSetorChamadoWrapper');
-      if(wrap){ wrap.style.display = 'none'; }
-      renderHistorico([]);
-      modal && modal.show();
     });
   });
 
@@ -193,32 +296,36 @@
     return document.querySelector('.js-status[data-id="' + id + '"]');
   }
 
-  document.querySelectorAll('.js-atualizar').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      var id = this.getAttribute('data-id');
-      var statusEl = byId(id);
-      if(!statusEl){ return; }
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('.js-atualizar');
+    if(!btn){
+      return;
+    }
 
-      var status = statusEl.value;
-      var comentario = prompt('Comentário da atualização (opcional):', '');
-      if(comentario === null){ return; }
+    var id = btn.getAttribute('data-id');
+    var statusEl = byId(id);
+    if(!statusEl){ return; }
 
-      fetch('<?php echo BASE_URL; ?>api/chamados', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: 'acao=atualizar&id=' + encodeURIComponent(id) + '&status=' + encodeURIComponent(status) + '&comentario=' + encodeURIComponent(comentario)
-      })
-      .then(function(r){ return r.json(); })
-      .then(function(res){
-        if(res.status === 'ok'){
-          Swal.fire('Sucesso', res.msg, 'success').then(function(){ location.reload(); });
-        } else {
-          Swal.fire('Erro', res.msg || 'Falha ao atualizar chamado', 'error');
-        }
-      })
-      .catch(function(){
-        Swal.fire('Erro', 'Falha de comunicação com o servidor.', 'error');
-      });
+    var status = statusEl.value;
+    var comentario = prompt('Comentário da atualização (opcional):', '');
+    if(comentario === null){ return; }
+
+    fetch('<?php echo BASE_URL; ?>api/chamados', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'acao=atualizar&id=' + encodeURIComponent(id) + '&status=' + encodeURIComponent(status) + '&comentario=' + encodeURIComponent(comentario) + '&_csrf=' + encodeURIComponent('<?php echo csrf_token(); ?>')
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if(res.status === 'ok'){
+        Swal.fire('Sucesso', res.msg, 'success').then(function(){ location.reload(); });
+      } else {
+        Swal.fire('Erro', res.msg || 'Falha ao atualizar chamado', 'error');
+      }
+    })
+    .catch(function(){
+      Swal.fire('Erro', 'Falha de comunicação com o servidor.', 'error');
     });
   });
 })();

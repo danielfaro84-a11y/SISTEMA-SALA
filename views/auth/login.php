@@ -293,6 +293,7 @@
           <?php endif; ?>
 
           <form method="POST" action="<?php echo BASE_URL; ?>login">
+            <?php csrf_input(); ?>
             <!-- E-mail -->
             <div class="form-group">
               <label class="form-label" for="email">E-mail</label>
@@ -348,6 +349,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script>
+    // Feedback visual simples durante autenticação.
     document.querySelector('form').addEventListener('submit', function () {
       const btn = document.getElementById('btnEntrar');
       btn.disabled = true;

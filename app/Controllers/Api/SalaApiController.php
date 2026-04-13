@@ -1,8 +1,16 @@
 <?php
 require_once BASE_PATH . '/core/Controller.php';
+require_once BASE_PATH . '/core/InputValidator.php';
+require_once BASE_PATH . '/core/AuditLogger.php';
 require_once BASE_PATH . '/app/Models/Sala.php';
 
+/**
+ * API do módulo de salas com consulta geral e CRUD administrativo.
+ */
 class SalaApiController extends Controller {
+    /**
+     * Entry-point do endpoint /api/salas.
+     */
     public function handle(): void {
         header('Content-Type: application/json; charset=utf-8');
 
@@ -31,11 +39,13 @@ class SalaApiController extends Controller {
             $ac_status  = trim($_POST['ac_status'] ?? 'OK');
             $manutencao = trim($_POST['manutencao'] ?? '');
 
-            if (!$nome || !$capacidade) {
-                $this->json(['status' => 'erro', 'msg' => 'Nome e capacidade são obrigatórios']);
+            $requiredError = InputValidator::required($_POST, ['nome', 'capacidade']);
+            if ($requiredError) {
+                $this->json(['status' => 'erro', 'msg' => $requiredError]);
             }
 
             if ($model->criar($nome, $capacidade, $bloco, $status, $ac_status, $manutencao)) {
+                AuditLogger::log('sala.criar', ['nome' => $nome, 'capacidade' => $capacidade, 'status' => $status]);
                 $this->json(['status' => 'ok', 'msg' => 'Sala criada com sucesso']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao criar sala']);
@@ -50,11 +60,16 @@ class SalaApiController extends Controller {
             $ac_status  = trim($_POST['ac_status'] ?? 'OK');
             $manutencao = trim($_POST['manutencao'] ?? '');
 
-            if (!$id || !$nome) {
-                $this->json(['status' => 'erro', 'msg' => 'ID e nome são obrigatórios']);
+            if (!$id) {
+                $this->json(['status' => 'erro', 'msg' => 'ID obrigatório']);
+            }
+            $requiredError = InputValidator::required($_POST, ['nome']);
+            if ($requiredError) {
+                $this->json(['status' => 'erro', 'msg' => $requiredError]);
             }
 
             if ($model->atualizar($id, $nome, $capacidade, $bloco, $status, $ac_status, $manutencao)) {
+                AuditLogger::log('sala.editar', ['id' => $id, 'nome' => $nome, 'status' => $status]);
                 $this->json(['status' => 'ok', 'msg' => 'Sala atualizada']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao atualizar sala']);
@@ -66,6 +81,7 @@ class SalaApiController extends Controller {
                 $this->json(['status' => 'erro', 'msg' => 'ID obrigatório']);
             }
             if ($model->deletar($id)) {
+                AuditLogger::log('sala.deletar', ['id' => $id]);
                 $this->json(['status' => 'ok', 'msg' => 'Sala removida']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao remover sala']);

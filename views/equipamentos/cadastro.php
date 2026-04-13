@@ -4,6 +4,7 @@
 </div>
 
 <form id="formEquipamento" method="post" action="<?php echo BASE_URL; ?>api/equipamentos">
+  <?php csrf_input(); ?>
   <input type="hidden" name="acao" value="criar">
   <div class="row g-3">
     <div class="col-md-4"><label>Nome</label><input name="nome" required class="form-control"></div>

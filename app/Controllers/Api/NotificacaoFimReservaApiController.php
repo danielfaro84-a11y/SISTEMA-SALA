@@ -2,7 +2,13 @@
 require_once BASE_PATH . '/core/Controller.php';
 require_once BASE_PATH . '/app/Models/Reserva.php';
 
+/**
+ * API de notificações de encerramento iminente/concluído de reservas.
+ */
 class NotificacaoFimReservaApiController extends Controller {
+    /**
+     * Retorna lembretes do usuário autenticado em formato pronto para UI.
+     */
     public function handle(): void {
         header('Content-Type: application/json; charset=utf-8');
 
@@ -14,6 +20,7 @@ class NotificacaoFimReservaApiController extends Controller {
         $model = new Reserva();
         $lembretes = $model->listarLembretesFimUso($usuarioId, 10, 30);
 
+        // Converte dados de banco em payload amigável para toasts/notificações.
         $items = array_map(function (array $item): array {
             $fim = $item['data_fim'] ?? '';
             $horaFim = $fim ? date('H:i', strtotime($fim)) : '';

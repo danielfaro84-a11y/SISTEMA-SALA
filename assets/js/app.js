@@ -1,6 +1,9 @@
 
 document.addEventListener("DOMContentLoaded", function(){
 
+    // Inicializa proteções CSRF no cliente: injeta token em forms e fetch.
+    initCsrfProtection();
+
     if(window.jQuery && $.fn.DataTable){
         $(".datatable").DataTable({
             pageLength: 10,
@@ -20,6 +23,74 @@ document.addEventListener("DOMContentLoaded", function(){
         initRoomEndNotifications();
 
 });
+
+function getCsrfToken(){
+    if(window.APP_CONFIG && window.APP_CONFIG.csrfToken){
+        return window.APP_CONFIG.csrfToken;
+    }
+    return '';
+}
+
+function ensureCsrfInForms(){
+    var token = getCsrfToken();
+    if(!token){
+        return;
+    }
+
+    document.querySelectorAll('form').forEach(function(form){
+        // Evita inputs duplicados quando o formulário já possui _csrf.
+        var existing = form.querySelector('input[name="_csrf"]');
+        if(existing){
+            existing.value = token;
+            return;
+        }
+
+        var hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = '_csrf';
+        hidden.value = token;
+        form.appendChild(hidden);
+    });
+}
+
+function isStateChangingMethod(method){
+    var m = String(method || 'GET').toUpperCase();
+    return m === 'POST' || m === 'PUT' || m === 'PATCH' || m === 'DELETE';
+}
+
+function initCsrfFetchInterceptor(){
+    var originalFetch = window.fetch;
+    if(typeof originalFetch !== 'function'){
+        return;
+    }
+
+    window.fetch = function(input, init){
+        var requestInit = init ? Object.assign({}, init) : {};
+        var method = requestInit.method || 'GET';
+        if(!isStateChangingMethod(method)){
+            return originalFetch(input, requestInit);
+        }
+
+        var token = getCsrfToken();
+        if(!token){
+            return originalFetch(input, requestInit);
+        }
+
+        // Envia token em header para toda requisição mutável (API/form-urlencoded/FormData).
+        var headers = new Headers(requestInit.headers || {});
+        if(!headers.has('X-CSRF-Token')){
+            headers.set('X-CSRF-Token', token);
+        }
+        requestInit.headers = headers;
+
+        return originalFetch(input, requestInit);
+    };
+}
+
+function initCsrfProtection(){
+    ensureCsrfInForms();
+    initCsrfFetchInterceptor();
+}
 
 function ajaxPost(url,data,success,reload=true){
     fetch(url,{ 

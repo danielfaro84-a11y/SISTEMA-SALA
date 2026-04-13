@@ -1,8 +1,35 @@
 <?php
 require_once BASE_PATH . '/core/Controller.php';
+require_once BASE_PATH . '/core/AuditLogger.php';
 require_once BASE_PATH . '/app/Models/Chamado.php';
+require_once BASE_PATH . '/app/Models/ChamadoCategoria.php';
 
+/**
+ * API REST-like para consulta, criação e atualização de chamados.
+ */
 class ChamadoApiController extends Controller {
+    /**
+     * Mapeia perfil do usuário para setor canônico de atendimento.
+     */
+    private function setorDoPerfil(string $nivel): ?string {
+        if ($nivel === 'nti') {
+            return 'NTI';
+        }
+
+        if (in_array($nivel, ['apoio', 'recepcao', 'recepção'], true)) {
+            return 'Apoio';
+        }
+
+        if (in_array($nivel, ['manutencao', 'manutenção'], true)) {
+            return 'Manutenção';
+        }
+
+        return null;
+    }
+
+    /**
+     * Verifica autorização contextual para leitura de um chamado específico.
+     */
     private function podeAcessarChamado(array $chamado, bool $isAdmin, string $nivel, int $usuarioId): bool {
         if ($isAdmin) {
             return true;
@@ -17,6 +44,9 @@ class ChamadoApiController extends Controller {
         return $setorEhNti || $setorEhApoio || $setorEhManutencao || $ehDono;
     }
 
+    /**
+     * Dispatcher único de ações GET/POST do módulo de chamados.
+     */
     public function handle(): void {
         header('Content-Type: application/json; charset=utf-8');
 
@@ -28,8 +58,10 @@ class ChamadoApiController extends Controller {
         $usuario_id = intval($_SESSION['id']);
         $nivel      = strtolower(trim($_SESSION['nivel'] ?? 'usuario'));
         $model      = new Chamado();
+        $categoriaModel = new ChamadoCategoria();
 
         if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            // GET atende listagem e histórico detalhado de chamado.
             $acaoGet = trim($_GET['acao'] ?? 'listar');
             if ($acaoGet === 'historico') {
                 $id = intval($_GET['id'] ?? 0);
@@ -73,6 +105,7 @@ class ChamadoApiController extends Controller {
         $acao = $_POST['acao'] ?? 'criar';
 
         if ($acao === 'criar') {
+            // Abertura sempre calcula setor responsável com base na categoria.
             $equipamento_id = intval($_POST['equipamento_id'] ?? 0);
             $sala_id        = intval($_POST['sala_id'] ?? 0);
             $categoria      = trim($_POST['categoria'] ?? '');
@@ -82,18 +115,25 @@ class ChamadoApiController extends Controller {
                 $this->json(['status' => 'erro', 'msg' => 'Sala, categoria e descrição são obrigatórias']);
             }
 
-            $setorResponsavel = Chamado::setorPorCategoria($categoria);
+            $setorResponsavel = $categoriaModel->setorPorCategoria($categoria);
+            $setorDoUsuario = $this->setorDoPerfil($nivel);
+
+            // Regra de negócio: setor não pode abrir chamado para o próprio setor.
+            if ($setorDoUsuario !== null && $setorDoUsuario === $setorResponsavel) {
+                $this->json([
+                    'status' => 'erro',
+                    'msg' => 'Você não pode abrir chamado para o seu próprio setor.',
+                ], 403);
+            }
+
             $equipamentoRef = $equipamento_id > 0 ? $equipamento_id : 0;
             $autorAbertura = trim((string) ($_SESSION['usuario'] ?? 'Usuário'));
 
             if ($model->criar($equipamentoRef, $sala_id, $usuario_id, $categoria, $setorResponsavel, $descricao, $autorAbertura)) {
+                AuditLogger::log('chamado.criar', ['usuario_id' => $usuario_id, 'sala_id' => $sala_id, 'categoria' => $categoria, 'setor' => $setorResponsavel]);
                 $this->json(['status' => 'ok', 'msg' => 'Chamado aberto']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao abrir chamado']);
-        }
-
-        if (!$isAdmin) {
-            $this->json(['status' => 'erro', 'msg' => 'Aprovação somente de admin'], 403);
         }
 
         if ($acao === 'atualizar') {
@@ -122,6 +162,7 @@ class ChamadoApiController extends Controller {
             $autorAtualizacao = $isAdmin ? 'Admin' : ucfirst($nivel);
 
             if ($model->atualizar($id, $status, $comentario, $autorAtualizacao, $usuario_id)) {
+                AuditLogger::log('chamado.atualizar', ['chamado_id' => $id, 'status' => $status, 'autor' => $autorAtualizacao]);
                 $this->json(['status' => 'ok', 'msg' => 'Chamado atualizado']);
             }
             $this->json(['status' => 'erro', 'msg' => 'Erro ao atualizar chamado']);
