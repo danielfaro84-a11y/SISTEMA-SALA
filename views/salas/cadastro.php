@@ -26,10 +26,10 @@ document.getElementById('formSala').addEventListener('submit', function(e) {
     .then(r => r.json())
     .then(data => {
       if (data.status === 'ok') {
-        alert(data.msg || 'Sala criada com sucesso!');
+        mostrarAlerta(data.msg || 'Sala criada com sucesso!', 'success');
         window.location.href = '<?php echo BASE_URL; ?>salas';
       } else {
-        alert(data.msg || 'Erro ao criar sala.');
+        mostrarAlerta(data.msg || 'Erro ao criar sala.', 'danger');
       }
     });
 });

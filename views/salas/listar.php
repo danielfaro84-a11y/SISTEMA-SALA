@@ -1,7 +1,8 @@
 ﻿<div class="d-flex justify-content-between align-items-center mb-3">
   <h3 class="mb-0">Salas</h3>
-  <?php $isAdmin = in_array(strtolower(trim($_SESSION['nivel'] ?? '')), ['admin', 'administrador'], true); ?>
-  <?php if ($isAdmin): ?>
+  <?php $nivel = strtolower(trim($_SESSION['nivel'] ?? '')); ?>
+  <?php $canCreateSala = in_array($nivel, ['admin', 'administrador', 'reitoria', 'apoio']); ?>
+  <?php if ($canCreateSala): ?>
   <a class="btn btn-primary btn-sm" href="<?php echo BASE_URL; ?>salas/cadastro">Nova Sala</a>
   <?php endif; ?>
 </div>
@@ -29,8 +30,19 @@
           default => ['secondary', htmlspecialchars($s['status'] ?? '')]
         };
         $acBadge = (strtolower(trim($s['ac_status'] ?? 'funcionando')) === 'manutencao')
-          ? ['danger','Manutenção'] : ['success','Funcionando'];
-        $emManutencao = !empty($s['manutencao']);
+          ? ['danger','AC com defeito'] : ['success','Funcionando'];
+        $manutencaoDescricao = trim((string) ($s['manutencao'] ?? ''));
+        $emManutencao = $manutencaoDescricao !== '';
+
+        if ($emManutencao) {
+            if (stripos($manutencaoDescricao, 'ar-condicionado') !== false) {
+                $manutencaoLabel = 'AC com defeito';
+            } elseif (stripos($manutencaoDescricao, 'tv') !== false) {
+                $manutencaoLabel = 'TV com defeito';
+            } else {
+                $manutencaoLabel = 'Em Manutenção';
+            }
+        }
       ?>
       <tr>
         <td class="fw-semibold"><?php echo htmlspecialchars($s['nome_sala']); ?></td>
@@ -40,7 +52,7 @@
         <td><span class="badge bg-<?php echo $acBadge[0]; ?>"><?php echo $acBadge[1]; ?></span></td>
         <td>
           <?php if($emManutencao): ?>
-            <span class="badge bg-danger">Em Manutenção</span>
+            <span class="badge bg-danger" title="<?php echo htmlspecialchars($manutencaoDescricao); ?>"><?php echo htmlspecialchars($manutencaoLabel); ?></span>
           <?php else: ?>
             <span class="badge bg-success">OK</span>
           <?php endif; ?>

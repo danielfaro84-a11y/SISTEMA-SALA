@@ -19,6 +19,8 @@ class UsuarioApiController extends Controller {
             $this->json(['status' => 'ok', 'data' => $model->listarTodos()]);
         }
 
+        $this->validateCsrf();
+
         $acao = $_POST['acao'] ?? null;
 
         if ($acao === 'criar') {

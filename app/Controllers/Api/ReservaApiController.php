@@ -2,6 +2,7 @@
 require_once BASE_PATH . '/core/Controller.php';
 require_once BASE_PATH . '/app/Models/Reserva.php';
 require_once BASE_PATH . '/app/Models/Sala.php';
+require_once BASE_PATH . '/app/Models/Chamado.php';
 require_once BASE_PATH . '/config/cache.php';
 
 class ReservaApiController extends Controller {
@@ -33,22 +34,39 @@ class ReservaApiController extends Controller {
             }
 
             $reservas = $model->listarPorPeriodo($start, $end, $usuario_id, $isAdmin);
+            $salaIds = array_values(array_unique(array_map(fn($r) => (int) $r['sala_id'], $reservas)));
+            $chamadoModel = new Chamado();
+            $salasEmManutencao = $chamadoModel->salasEmManutencao($salaIds);
             $events   = [];
 
             foreach ($reservas as $row) {
+                $salaId = (int) $row['sala_id'];
+                $temManutencao = in_array($salaId, $salasEmManutencao, true);
+                $isOpen = $row['status'] === 'Aberto';
+
+                if ($temManutencao) {
+                    $backgroundColor = 'rgba(255, 193, 7, 0.92)';
+                    $borderColor = 'rgba(255, 160, 0, 0.95)';
+                    $textColor = '#1f2a3d';
+                } else {
+                    $backgroundColor = $isOpen ? '#4b8bf5' : '#5c6bc0';
+                    $borderColor = $isOpen ? '#3a76d1' : '#495cb1';
+                    $textColor = '#ffffff';
+                }
+
                 $events[] = [
                     'id'              => (int) $row['id'],
                     'title'           => $row['nome_sala'] . ' - ' . $row['usuario'] . ' (' . $row['status'] . ')',
                     'start'           => $row['data_inicio'],
                     'end'             => $row['data_fim'],
-                    'backgroundColor' => $row['status'] === 'Aberto' ? '#e4032e' : '#1f3464',
-                    'borderColor'     => '#e4032e',
-                    'textColor'       => '#ffffff',
-                    'className'       => 'reserva-confirmada',
+                    'backgroundColor' => $backgroundColor,
+                    'borderColor'     => $borderColor,
+                    'textColor'       => $textColor,
+                    'className'       => 'reserva-confirmada' . ($temManutencao ? ' reserva-manutencao' : ''),
                     'extendedProps'   => [
                         'usuario'    => $row['usuario'],
                         'sala'       => $row['nome_sala'],
-                        'sala_id'    => (int) $row['sala_id'],
+                        'sala_id'    => $salaId,
                         'status'     => $row['status'],
                         'tipo'       => 'reserva',
                         'usuario_id' => (int) $row['usuario_id'],
@@ -62,15 +80,24 @@ class ReservaApiController extends Controller {
             $current    = strtotime($start);
             $end_ts     = strtotime($end);
 
+            $salaIdsDisponiveis = array_map(fn($s) => (int) $s['id'], $salas_disp);
+            $salasEmManutencaoDisp = $chamadoModel->salasEmManutencao($salaIdsDisponiveis);
+
             foreach ($salas_disp as $sala) {
                 $status = 'livre';
-                $cor    = '#1f3464';
-                // Verificar se está em manutenção usando a query completa
+                $cor    = '';
+                $border = '';
+                $salaId = (int) $sala['id'];
                 $db   = $this->db();
-                $row2 = $db->query("SELECT ac_status, manutencao FROM salas WHERE id=" . intval($sala['id']))->fetch_assoc();
-                if ($row2 && (strtolower(trim($row2['ac_status'])) === 'manutencao' || !empty(trim($row2['manutencao'])))) {
+                $row2 = $db->query("SELECT ac_status, manutencao FROM salas WHERE id=" . $salaId)->fetch_assoc();
+                if ($row2 && (strtolower(trim($row2['ac_status'])) === 'manutencao' || !empty(trim($row2['manutencao'])) || in_array($salaId, $salasEmManutencaoDisp, true))) {
                     $status = 'manutencao';
-                    $cor    = '#ffd500';
+                    $cor    = 'rgba(255, 193, 7, 0.22)';
+                    $border = 'rgba(255, 160, 0, 0.6)';
+                }
+
+                if ($status !== 'manutencao') {
+                    continue;
                 }
 
                 $temp = $current;
@@ -83,7 +110,7 @@ class ReservaApiController extends Controller {
                             'start'           => $data_str . 'T08:00:00',
                             'end'             => $data_str . 'T18:00:00',
                             'backgroundColor' => $cor,
-                            'borderColor'     => $cor,
+                            'borderColor'     => $border,
                             'display'         => 'background',
                             'className'       => 'disponibilidade-' . $status,
                             'extendedProps'   => ['sala' => $sala['nome_sala'], 'status' => $status, 'tipo' => 'disponibilidade'],
@@ -97,6 +124,8 @@ class ReservaApiController extends Controller {
             echo json_encode($events);
             exit;
         }
+
+        $this->validateCsrf();
 
         // ── POST: criar / editar / deletar ────────────────────────────────
         $acao    = $_POST['acao']    ?? 'criar';

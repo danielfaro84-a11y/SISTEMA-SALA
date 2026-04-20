@@ -28,7 +28,7 @@ abstract class Controller {
 
     /** Verifica se é admin; redireciona para dashboard se não for. */
     protected function requireAdmin(): void {
-        if (!$this->hasRole(['admin', 'administrador'])) {
+        if (!$this->hasRole(['admin', 'administrador', 'reitoria'])) {
             $this->redirect('dashboard');
         }
     }
@@ -62,6 +62,11 @@ abstract class Controller {
         return $conn;
     }
 
+    /** Verifica se o usuário é admin ou reitoria (acesso completo). */
+    protected function isAdmin(): bool {
+        return $this->hasRole(['admin', 'administrador', 'reitoria']);
+    }
+
     /** Responde com JSON e termina a execução. */
     protected function json(array $data, int $status = 200): void {
         http_response_code($status);
@@ -70,8 +75,39 @@ abstract class Controller {
         exit;
     }
 
-    /** Retorna true se o usuário é admin. */
-    protected function isAdmin(): bool {
-        return $this->hasRole(['admin', 'administrador']);
+    /** Valida token CSRF para prevenir ataques cross-site request forgery. */
+    protected function validateCsrf(): void {
+        if (!hash_equals($_SESSION['csrf_token'] ?? '', $_POST['_csrf'] ?? '')) {
+            http_response_code(403);
+            die('CSRF token inválido.');
+        }
+    }
+
+    /** Verifica se o usuário tem uma permissão específica. */
+    protected function hasPermission(string $permission): bool {
+        $this->requireAuth();
+        $userLevel = $this->userRole();
+        return AccessControl::hasPermission($userLevel, $permission);
+    }
+
+    /** Verifica se o usuário tem qualquer uma das permissões. */
+    protected function hasAnyPermission(array $permissions): bool {
+        $this->requireAuth();
+        $userLevel = $this->userRole();
+        return AccessControl::hasAnyPermission($userLevel, $permissions);
+    }
+
+    /** Exige uma permissão específica. */
+    protected function requirePermission(string $permission): void {
+        if (!$this->hasPermission($permission)) {
+            $this->redirect('dashboard');
+        }
+    }
+
+    /** Exige qualquer uma das permissões. */
+    protected function requireAnyPermission(array $permissions): void {
+        if (!$this->hasAnyPermission($permissions)) {
+            $this->redirect('dashboard');
+        }
     }
 }

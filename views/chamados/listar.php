@@ -62,7 +62,7 @@
   </table>
 </div>
 
-<div class="modal fade" id="chamadoDetalheModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="chamadoDetalheModal" tabindex="-1" aria-hidden="true" style="display: none;">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
@@ -80,6 +80,20 @@
           <div class="col-md-4"><strong>Status</strong><div id="mStatus">-</div></div>
           <div class="col-md-4"><strong>Data/Hora</strong><div id="mDataHora">-</div></div>
           <div class="col-12"><strong>Descrição</strong><div id="mDescricao" class="text-muted" style="white-space:pre-wrap;"></div></div>
+          
+          <!-- Controle de Status no Modal -->
+          <div class="col-12 mt-3 pt-3 border-top">
+            <label for="modalStatusSelect" class="form-label fw-semibold">Alterar Status</label>
+            <div class="input-group">
+              <select class="form-select" id="modalStatusSelect">
+                <option value="Aberto">Aberto</option>
+                <option value="Em Andamento">Em Andamento</option>
+                <option value="Resolvido">Resolvido</option>
+              </select>
+              <button type="button" class="btn btn-primary" id="modalSalvarStatus">Salvar</button>
+            </div>
+          </div>
+          
           <div class="col-12">
             <button type="button" class="btn btn-outline-primary btn-sm" id="btnHistoricoChamado">Ver histórico completo</button>
             <div id="historicoChamadoWrapper" class="mt-3" style="display:none;">
@@ -89,15 +103,33 @@
           </div>
         </div>
       </div>
+      <div class="modal-footer" id="modalActions">
+        <!-- Ações serão inseridas dinamicamente aqui -->
+      </div>
     </div>
   </div>
 </div>
 
 <script>
 (function(){
+  // Não abre o modal automaticamente - apenas quando o usuário clicar em uma linha
   var modalEl = document.getElementById('chamadoDetalheModal');
-  if(!modalEl || !window.bootstrap){ return; }
-  var modal = new bootstrap.Modal(modalEl);
+  if(!modalEl){ 
+    console.error('Modal element not found'); 
+    return; 
+  }
+  
+  var modal = null;
+  if(window.bootstrap && window.bootstrap.Modal){
+    modal = new bootstrap.Modal(modalEl);
+  } else {
+    // Fallback manual: não exibe modal automaticamente!
+    modalEl.style.display = 'none';
+    modalEl.classList.remove('show');
+    modalEl.setAttribute('aria-hidden', 'true');
+    modalEl.removeAttribute('aria-modal');
+  }
+  
   var chamadoAtualId = 0;
 
   function escapeHtml(value){
@@ -143,8 +175,58 @@
     target.innerHTML = html;
   }
 
+  function renderChamadoActions(data) {
+    var actionsContainer = document.getElementById('modalActions');
+    if (!actionsContainer) return;
+
+    var status = data.status || '';
+    var setor = data.setor || '';
+    var userLevel = '<?php echo strtolower(trim($_SESSION['nivel'] ?? 'usuario')); ?>';
+
+    var actions = [];
+
+    // Botão padrão de fechar
+    actions.push('<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>');
+
+    // Ações baseadas no nível de acesso e status
+    if (userLevel === 'admin' || userLevel === 'reitoria' || userLevel === 'nti') {
+      if (status === 'Aberto') {
+        actions.push('<button type="button" class="btn btn-warning" onclick="atualizarStatusChamado(' + data.id + ', \'Em Andamento\')">Iniciar Atendimento</button>');
+      }
+
+      if (status === 'Em Andamento' || status === 'Em andamento') {
+        actions.push('<button type="button" class="btn btn-success" onclick="atualizarStatusChamado(' + data.id + ', \'Resolvido\')">Marcar como Resolvido</button>');
+        actions.push('<button type="button" class="btn btn-info" onclick="adicionarComentarioChamado(' + data.id + ')">Adicionar Comentário</button>');
+      }
+    }
+
+    if (userLevel === 'apoio' && (setor === 'Apoio' || userLevel === 'admin' || userLevel === 'reitoria')) {
+      if (status === 'Aberto') {
+        actions.push('<button type="button" class="btn btn-warning" onclick="atualizarStatusChamado(' + data.id + ', \'Em Andamento\')">Assumir Chamado</button>');
+      }
+
+      if (status === 'Em Andamento' || status === 'Em andamento') {
+        actions.push('<button type="button" class="btn btn-success" onclick="atualizarStatusChamado(' + data.id + ', \'Resolvido\')">Finalizar Chamado</button>');
+      }
+    }
+
+    if (userLevel === 'manutencao' && (setor === 'Manutenção' || userLevel === 'admin' || userLevel === 'reitoria')) {
+      if (status === 'Aberto') {
+        actions.push('<button type="button" class="btn btn-warning" onclick="atualizarStatusChamado(' + data.id + ', \'Em Andamento\')">Iniciar Manutenção</button>');
+      }
+
+      if (status === 'Em Andamento' || status === 'Em andamento') {
+        actions.push('<button type="button" class="btn btn-success" onclick="atualizarStatusChamado(' + data.id + ', \'Resolvido\')">Concluir Manutenção</button>');
+      }
+    }
+
+    actionsContainer.innerHTML = actions.join(' ');
+  }
+
+  // Proteção extra: só abre modal por clique do usuário
   document.querySelectorAll('.js-chamado-row').forEach(function(row){
-    row.addEventListener('click', function(){
+    row.addEventListener('click', function(e){
+      if (!e.isTrusted) return; // só permite eventos de clique reais do usuário
       chamadoAtualId = parseInt(row.dataset.id || '0', 10);
       fill('mId', row.dataset.id);
       fill('mCategoria', row.dataset.categoria);
@@ -158,7 +240,58 @@
       var wrap = document.getElementById('historicoChamadoWrapper');
       if(wrap){ wrap.style.display = 'none'; }
       renderHistorico([]);
-      modal.show();
+
+      // Atualizar select de status no modal
+      var statusSelect = document.getElementById('modalStatusSelect');
+      if (statusSelect) {
+        statusSelect.value = row.dataset.status || 'Aberto';
+      }
+
+      // Renderizar ações baseado no nível de acesso
+      renderChamadoActions(row.dataset);
+
+      if(modal && modal.show){
+        modal.show();
+      } else {
+        // Fallback manual
+        modalEl.style.display = 'block';
+        modalEl.classList.add('show');
+        modalEl.setAttribute('aria-modal', 'true');
+        modalEl.removeAttribute('aria-hidden');
+        document.body.classList.add('modal-open');
+        if(!document.getElementById('modalBackdrop')){
+          var backdrop = document.createElement('div');
+          backdrop.id = 'modalBackdrop';
+          backdrop.className = 'modal-backdrop fade show';
+          document.body.appendChild(backdrop);
+        }
+      }
+    });
+  });
+
+  // Evento para salvar status via select no modal
+  document.getElementById('modalSalvarStatus').addEventListener('click', function() {
+    var novoStatus = document.getElementById('modalStatusSelect').value;
+    if (!chamadoAtualId) {
+      mostrarAlerta('Nenhum chamado selecionado.', 'warning');
+      return;
+    }
+    window.atualizarStatusChamado(chamadoAtualId, novoStatus);
+  });
+
+  // Fechar modal ao clicar no botão close ou backdrop
+  document.querySelectorAll('#chamadoDetalheModal .btn-close').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      if(modal && modal.hide){
+        modal.hide();
+      } else {
+        modalEl.style.display = 'none';
+        modalEl.classList.remove('show');
+        modalEl.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('modal-open');
+        var backdrop = document.getElementById('modalBackdrop');
+        if(backdrop) backdrop.remove();
+      }
     });
   });
 
@@ -185,5 +318,83 @@
       if(target){ target.innerHTML = '<div class="alert alert-danger py-2 mb-0">Falha na comunicação com o servidor.</div>'; }
     });
   });
+
+  // Funções para ações dos chamados
+  window.atualizarStatusChamado = function(chamadoId, novoStatus) {
+    if (!confirm('Tem certeza que deseja alterar o status do chamado para "' + novoStatus + '"?')) {
+      return;
+    }
+
+    fetch('<?php echo BASE_URL; ?>api/chamados/' + chamadoId + '/status', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        status: novoStatus,
+        _csrf: getCsrfToken()
+      }),
+      credentials: 'same-origin'
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if(res.status === 'ok'){
+        mostrarAlerta('Status do chamado atualizado com sucesso!', 'success');
+        
+        // Fechar modal
+        if(modal && modal.hide){
+          modal.hide();
+        } else {
+          modalEl.style.display = 'none';
+          modalEl.classList.remove('show');
+          document.body.classList.remove('modal-open');
+          var backdrop = document.getElementById('modalBackdrop');
+          if(backdrop) backdrop.remove();
+        }
+        
+        setTimeout(function(){ location.reload(); }, 1500);
+      } else {
+        mostrarAlerta('Erro ao atualizar status: ' + (res.msg || 'Erro desconhecido'), 'danger');
+      }
+    })
+    .catch(function(){
+      mostrarAlerta('Falha na comunicação com o servidor.', 'danger');
+    });
+  };
+
+  window.adicionarComentarioChamado = function(chamadoId) {
+    var comentario = prompt('Digite seu comentário:');
+    if (!comentario || !comentario.trim()) {
+      return;
+    }
+
+    fetch('<?php echo BASE_URL; ?>api/chamados/' + chamadoId + '/comentario', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        comentario: comentario.trim(),
+        _csrf: getCsrfToken()
+      }),
+      credentials: 'same-origin'
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if(res.status === 'ok'){
+        mostrarAlerta('Comentário adicionado com sucesso!', 'success');
+        // Recarregar histórico se estiver visível
+        var btn = document.getElementById('btnHistoricoChamado');
+        if (btn && document.getElementById('historicoChamadoWrapper').style.display !== 'none') {
+          btn.click();
+        }
+      } else {
+        mostrarAlerta('Erro ao adicionar comentário: ' + (res.msg || 'Erro desconhecido'), 'danger');
+      }
+    })
+    .catch(function(){
+      mostrarAlerta('Falha na comunicação com o servidor.', 'danger');
+    });
+  };
 })();
 </script>

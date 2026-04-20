@@ -63,7 +63,7 @@ document.querySelector('form').addEventListener('submit', function(e) {
     const fim    = new Date(fimData    + 'T' + fimHora);
     if (inicio >= fim) {
         e.preventDefault();
-        alert('A data e hora de início deve ser anterior à de fim.');
+        mostrarAlerta('A data e hora de início deve ser anterior à de fim.', 'warning');
     }
 });
 </script>

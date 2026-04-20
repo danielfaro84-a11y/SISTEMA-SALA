@@ -63,7 +63,7 @@
 }
 
 .fc-col-header-cell {
-  background: linear-gradient(90deg, var(--brand-black), var(--brand-blue));
+  background: linear-gradient(90deg, rgba(70, 113, 225, 0.95), rgba(57, 102, 187, 0.95));
   border-bottom: 1px solid rgba(31, 52, 100, 0.18);
     font-weight: 600;
   color: #ffffff;
@@ -71,38 +71,55 @@
 }
 
 .fc-day-today {
-  background: rgba(255, 213, 0, 0.16) !important;
+  background: rgba(75, 139, 245, 0.14) !important;
 }
 
 .reserva-confirmada {
-        border-radius: 4px !important;
-    border: 2px solid var(--brand-red) !important;
-    box-shadow: 0 8px 16px rgba(0,0,0,0.18) !important;
-        background-clip: padding-box !important;
-    }
+    border-radius: 6px !important;
+    border: 2px solid #3a76d1 !important;
+    box-shadow: 0 12px 24px rgba(57, 102, 187, 0.18) !important;
+    background-clip: padding-box !important;
+}
 
-    .disponibilidade-livre {
-        opacity: 0.3;
-    }
+.reserva-confirmada.reserva-manutencao {
+    border-color: rgba(255, 160, 0, 0.95) !important;
+    background-color: rgba(255, 193, 7, 0.92) !important;
+    color: #1f2a3d !important;
+    box-shadow: 0 12px 24px rgba(255, 160, 0, 0.24) !important;
+}
+
+.reserva-manutencao {
+    border-color: rgba(255, 160, 0, 0.95) !important;
+}
+
+.fc-event.disponibilidade-manutencao {
+    border: 1px dashed rgba(255, 193, 7, 0.7) !important;
+}
+
+.disponibilidade-livre {
+    opacity: 0.35;
+    border-radius: 4px;
+}
 .disponibilidade-manutencao {
-    opacity: 0.5;
+    opacity: 0.35;
     border-style: dashed !important;
+    border-color: rgba(255, 193, 7, 0.7) !important;
 }
 
 .fc-event {
-    border-radius: 3px;
-    font-size: 0.85rem;
-    padding: 2px 4px;
+    border-radius: 6px;
+    font-size: 0.86rem;
+    padding: 4px 6px;
 }
 
 .fc-event-main {
-    font-weight: 500;
+    font-weight: 600;
 }
 
 /* Tooltips melhorados */
 .fc-event:hover {
     transform: scale(1.02);
-  box-shadow: 0 8px 16px rgba(31, 52, 100, 0.18);
+  box-shadow: 0 10px 22px rgba(31, 52, 100, 0.16);
 }
 
 /* Responsividade */
@@ -155,18 +172,18 @@
 }
 
 .calendar-legend-swatch.reservado {
-  background-color: var(--brand-red);
+  background-color: #4b8bf5;
 }
 
 .calendar-legend-swatch.disponivel {
-  background-color: var(--brand-blue);
-  opacity: 0.3;
+  background-color: #39b47a;
+  opacity: 0.45;
 }
 
 .calendar-legend-swatch.manutencao {
-  background-color: var(--brand-yellow);
-  opacity: 0.5;
-  border: 1px dashed var(--brand-black);
+  background-color: #ffc107;
+  opacity: 0.45;
+  border: 1px dashed rgba(44, 62, 80, 0.2);
 }
 </style>
 
@@ -229,7 +246,11 @@
                                 </div>
                                 <div class="d-flex align-items-center">
                                   <div class="calendar-legend-swatch manutencao me-2"></div>
-                                    <span>Manutenção - Sala em manutenção</span>
+                                    <span>Manutenção - Sala em manutenção (fundo amarelo)</span>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                  <div class="calendar-legend-swatch manutencao me-2"></div>
+                                    <span>AC/TV - Problema técnico em ar-condicionado ou TV</span>
                                 </div>
                             </div>
                         </div>
@@ -480,8 +501,14 @@ document.addEventListener('DOMContentLoaded', function(){
     eventDidMount: function(info) {
       if (info.event.extendedProps.tipo === 'reserva') {
         info.el.style.cursor = 'pointer';
-        info.el.style.border = '2px solid #e4032e';
-        info.el.style.boxShadow = '0 3px 10px rgba(0,0,0,0.28)';
+
+        if (info.event.classNames && info.event.classNames.includes('reserva-manutencao')) {
+          info.el.style.border = '2px solid rgba(255, 160, 0, 0.95)';
+          info.el.style.boxShadow = '0 3px 10px rgba(255, 160, 0, 0.28)';
+        } else {
+          info.el.style.border = '2px solid #3a76d1';
+          info.el.style.boxShadow = '0 3px 10px rgba(57, 102, 187, 0.18)';
+        }
 
         const start = info.event.start ? new Date(info.event.start).toLocaleString('pt-BR', {
           day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'

@@ -15,6 +15,15 @@ class Router {
     }
 
     public function dispatch(): void {
+        // Força HTTPS se configurado
+        if (app_force_https() && !isset($_SERVER['HTTPS'])) {
+            header('Location: https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI']);
+            exit;
+        }
+
+        // Content Security Policy para prevenir XSS - permite CDNs necessários
+        header("Content-Security-Policy: default-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdn.datatables.net; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;");
+
         $httpMethod = $_SERVER['REQUEST_METHOD'];
         $uri = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
 
@@ -28,17 +37,37 @@ class Router {
         $uri = preg_replace('/\.php$/', '', $uri);
 
         foreach ($this->routes as [$routeMethod, $path, $controller, $action]) {
-            if (($routeMethod === $httpMethod || $routeMethod === 'ANY') && $uri === $path) {
-                $this->loadController($controller);
-                $ctrl = new $controller();
-                $ctrl->$action();
-                return;
+            if (($routeMethod === $httpMethod || $routeMethod === 'ANY')) {
+                $params = $this->matchRoute($path, $uri);
+                if ($params !== false) {
+                    $this->loadController($controller);
+                    $ctrl = new $controller();
+                    $ctrl->$action(...$params);
+                    return;
+                }
             }
         }
 
         // 404
         http_response_code(404);
         echo '<div style="font-family:sans-serif;padding:40px"><h1>404 - Página não encontrada</h1><p>URI: ' . htmlspecialchars($uri) . '</p><a href="' . BASE_URL . '">Voltar ao início</a></div>';
+    }
+
+    /**
+     * Verifica se uma rota corresponde à URI e extrai parâmetros.
+     */
+    private function matchRoute(string $route, string $uri): array|false {
+        // Converte parâmetros nomeados :param para regex
+        $pattern = preg_replace('/:\w+/', '([^/]+)', $route);
+        $pattern = '#^' . $pattern . '$#';
+
+        if (preg_match($pattern, $uri, $matches)) {
+            // Remove o match completo (índice 0)
+            array_shift($matches);
+            return $matches;
+        }
+
+        return false;
     }
 
     private function loadController(string $controller): void {

@@ -17,6 +17,8 @@ class SalaApiController extends Controller {
             $this->json(['status' => 'ok', 'data' => $model->listarTodas()]);
         }
 
+        $this->validateCsrf();
+
         $acao = $_POST['acao'] ?? null;
 
         if (!$isAdmin) {

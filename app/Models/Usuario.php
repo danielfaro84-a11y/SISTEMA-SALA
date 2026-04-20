@@ -3,9 +3,11 @@ require_once BASE_PATH . '/core/Model.php';
 
 class Usuario extends Model {
     public function listarTodos(): array {
-        $res = $this->db->query("SELECT id, nome, email, nivel, status, data_criacao as criado FROM usuarios ORDER BY nome");
+        $stmt = $this->db->prepare("SELECT id, nome, email, nivel, status, data_criacao as criado FROM usuarios ORDER BY nome");
+        $stmt->execute();
+        $result = $stmt->get_result();
         $rows = [];
-        while ($r = $res->fetch_assoc()) $rows[] = $r;
+        while ($r = $result->fetch_assoc()) $rows[] = $r;
         return $rows;
     }
 
@@ -19,12 +21,6 @@ class Usuario extends Model {
             return $result->fetch_assoc() ?: null;
         }
 
-        $id = (int) $id;
-        $res = $this->db->query("SELECT id, nome, email, nivel, status FROM usuarios WHERE id = {$id}");
-        if ($res instanceof mysqli_result) {
-            return $res->fetch_assoc() ?: null;
-        }
-
         return null;
     }
 
@@ -36,12 +32,6 @@ class Usuario extends Model {
         $result = $stmt->get_result();
         if ($result instanceof mysqli_result) {
             return $result->fetch_assoc() ?: null;
-        }
-
-        $emailEsc = $this->db->real_escape_string($email);
-        $res = $this->db->query("SELECT * FROM usuarios WHERE email = '{$emailEsc}'");
-        if ($res instanceof mysqli_result) {
-            return $res->fetch_assoc() ?: null;
         }
 
         return null;

@@ -70,6 +70,8 @@ class ChamadoApiController extends Controller {
             $this->json(['status' => 'ok', 'data' => $chamados]);
         }
 
+        $this->validateCsrf();
+
         $acao = $_POST['acao'] ?? 'criar';
 
         if ($acao === 'criar') {

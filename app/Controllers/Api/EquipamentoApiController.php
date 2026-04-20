@@ -17,6 +17,8 @@ class EquipamentoApiController extends Controller {
             $this->json(['status' => 'ok', 'data' => $model->listarTodos()]);
         }
 
+        $this->validateCsrf();
+
         if (!$isAdmin) {
             $this->json(['status' => 'erro', 'msg' => 'Ação permitida apenas para administrador'], 403);
         }

@@ -22,6 +22,11 @@ $router->get('login',         'AuthController', 'showLogin');
 $router->post('login',        'AuthController', 'doLogin');
 $router->get('logout',        'AuthController', 'logout');
 
+// Reset de senha
+$router->get('password-reset/solicitar',  'PasswordResetController', 'solicitarReset');
+$router->post('password-reset/solicitar', 'PasswordResetController', 'solicitarReset');
+$router->any('password-reset/redefinir',  'PasswordResetController', 'redefinirSenha');
+
 // Dashboard
 $router->get('dashboard',     'DashboardController', 'index');
 
@@ -34,6 +39,8 @@ $router->get('salas/calendario',      'SalaController', 'calendario');
 // Equipamentos
 $router->get('equipamentos',          'EquipamentoController', 'listar');
 $router->get('equipamentos/cadastro', 'EquipamentoController', 'cadastroForm');
+$router->get('api/equipamentos/:id',  'EquipamentoController', 'apiDetalhes');
+$router->any('api/equipamentos/:id',  'EquipamentoController', 'apiAtualizar');
 
 // Chamados
 $router->get('chamados',              'ChamadoController', 'listar');

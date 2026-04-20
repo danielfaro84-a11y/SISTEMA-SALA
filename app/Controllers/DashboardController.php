@@ -23,6 +23,8 @@ class DashboardController extends Controller {
             'abertas'         => $reservaModel->contarPorStatus('Aberto'),
             'canceladas'      => $reservaModel->contarPorStatus('Cancelado'),
             'topSalas'        => $reservaModel->topSalas(5),
+            'reservasPorSala' => $reservaModel->reservasPorSala(),
+            'estatisticasMensais' => $reservaModel->estatisticasMensais(),
         ];
 
         $this->render('dashboard/index', $data);

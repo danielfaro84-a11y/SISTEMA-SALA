@@ -320,13 +320,27 @@
                 autocomplete="current-password">
             </div>
 
+            <?php if (!empty($_SESSION['login_captcha_question'])): ?>
+            <div class="form-group">
+              <label class="form-label" for="captcha_answer">Verificacao</label>
+              <input
+                id="captcha_answer"
+                name="captcha_answer"
+                type="text"
+                class="input-rounded"
+                placeholder="<?php echo htmlspecialchars($_SESSION['login_captcha_question']); ?>"
+                required
+                autocomplete="off">
+            </div>
+            <?php endif; ?>
+
             <!-- Remember + Forgot -->
             <div class="login-footer-text">
               <label class="form-check">
                 <input class="form-check-input" type="checkbox" name="remember">
                 <span class="form-check-label">Lembrar</span>
               </label>
-              <a href="#" onclick="alert('Contate o administrador para recuperar sua senha.')">Esqueceu a senha?</a>
+              <a href="#" onclick="mostrarAlerta('Contate o administrador para recuperar sua senha.', 'info'); return false;">Esqueceu a senha?</a>
             </div>
 
             <button type="submit" class="btn-submit" id="btnEntrar">ENTRAR</button>
